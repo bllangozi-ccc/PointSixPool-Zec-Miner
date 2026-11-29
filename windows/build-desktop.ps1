@@ -30,8 +30,8 @@ if ($process.ExitCode -ne 0 -or -not (Test-Path $env:POINTSIX_SMOKE_RESULT)) { t
 $result = Get-Content $env:POINTSIX_SMOKE_RESULT -Raw | ConvertFrom-Json
 if (-not $result.passed -or $result.mining_started -or -not $result.bundled_executable) { Get-Content $env:POINTSIX_SMOKE_RESULT; throw 'Desktop smoke evidence invalid' }
 (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content (Join-Path $PSScriptRoot 'DESKTOP-SHA256.txt')
+Remove-Item $setupPath
 Compress-Archive -Path (Split-Path -Parent $exe) -DestinationPath (Join-Path $PSScriptRoot 'desktop-dist/PointSixPool-Miner-Windows.zip') -Force
 (Get-FileHash (Join-Path $PSScriptRoot 'desktop-dist/PointSixPool-Miner-Windows.zip') -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content (Join-Path $PSScriptRoot 'DESKTOP-ZIP-SHA256.txt')
 
-Remove-Item $setupPath
 Remove-Item Env:POINTSIX_SMOKE_EXPECT_SETUP
