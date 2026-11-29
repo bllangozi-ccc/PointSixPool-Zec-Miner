@@ -15,7 +15,7 @@ check(ctypes.sizeof(wr.BASIC_LIMIT)==64 and ctypes.sizeof(wr.EXTENDED_LIMIT)==14
 check(len(wr.available_cpus())>0,'real process affinity sampled')
 check(wr.free_memory_kib()>0,'real free RAM sampled')
 check(type(wr.has_avx2())is bool,'CPU feature is an actual Win32 reading')
-pins=json.loads((P/'WINDOWS-PINS.json').read_text())
+pins=json.loads((P/'WINDOWS-PINS.json').read_text(encoding='utf-8'))
 check(all(hashlib.sha256((P/n).read_bytes()).hexdigest()==h for n,h in pins.items()),'all packaged runtime pins match')
 exe=P/'point6miner-equihash.exe'
 r=subprocess.run([str(exe),'--version'],capture_output=True,timeout=5)
