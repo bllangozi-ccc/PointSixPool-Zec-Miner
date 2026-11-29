@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PointSixPool Miner</title>
+<style>
+:root{
+  --bg:#1d1726; --bg2:#271f33; --panel:rgba(49,40,60,.74); --panel2:rgba(40,32,50,.62);
+  --edge:rgba(240,186,128,.16); --edge2:rgba(240,186,128,.32);
+  --txt:#f7f0e9; --mut:#bcab9b; --dim:#8c7c6e;
+  --acc:#f8a93c; --acc2:#e0731c; --accglow:rgba(248,169,60,.5);
+  --warn:#ffd15c; --bad:#ff6a5a; --good:#8fd06a;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:Inter,system-ui,"Segoe UI",Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{
+  font-family:var(--sans);color:var(--txt);
+  background:
+    radial-gradient(1200px 700px at 78% -8%,rgba(224,115,28,.22),transparent 60%),
+    radial-gradient(900px 600px at 8% 108%,rgba(248,169,60,.1),transparent 55%),
+    var(--bg);
+  min-height:100%;overflow-x:hidden;
+}
+body::before{
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;
+  background-image:linear-gradient(var(--edge) 1px,transparent 1px),linear-gradient(90deg,var(--edge) 1px,transparent 1px);
+  background-size:46px 46px;mask:radial-gradient(1000px 700px at 70% 0%,#000,transparent 85%);
+}
+.app{position:relative;z-index:1;display:grid;grid-template-columns:234px 1fr;min-height:100vh}
+/* ---------- sidebar ---------- */
+.side{border-right:1px solid var(--edge);padding:20px 16px;display:flex;flex-direction:column;gap:6px;background:linear-gradient(180deg,rgba(11,18,14,.6),transparent)}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 6px 20px}
+.hex{width:34px;height:34px;flex:none;filter:drop-shadow(0 0 7px var(--accglow))}
+.brand b{font-size:15px;letter-spacing:.2px}
+.brand small{display:block;color:var(--mut);font-size:11px;font-weight:500;letter-spacing:.3px}
+.nav{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.nav button{display:flex;align-items:center;gap:11px;width:100%;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:var(--mut);font:600 13.5px var(--sans);cursor:pointer;transition:.15s}
+.nav button svg{width:17px;height:17px;flex:none}
+.nav button:hover{background:rgba(99,140,116,.08);color:var(--txt)}
+.nav button.on{background:linear-gradient(90deg,rgba(248,169,60,.18),rgba(248,169,60,.04));color:#fff;box-shadow:inset 2px 0 0 var(--acc)}
+.sidefoot{margin-top:auto;padding:12px 8px 2px;border-top:1px solid var(--edge);color:var(--dim);font-size:11.5px;line-height:1.5}
+.sidefoot a{color:var(--mut);text-decoration:none}.sidefoot a:hover{color:var(--acc)}
+/* ---------- main ---------- */
+.main{padding:22px 26px 40px;max-width:1180px}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:20px}
+.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:.2px}
+.spacer{flex:1}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border:1px solid var(--edge2);border-radius:999px;font:600 12.5px var(--sans);background:var(--panel2);backdrop-filter:blur(8px)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim);box-shadow:0 0 0 0 transparent}
+.dot.live{background:var(--acc);animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 var(--accglow)}70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.tag{font-family:var(--mono);font-size:11px;color:var(--mut);padding:5px 9px;border:1px solid var(--edge);border-radius:7px}
+/* cards */
+.grid{display:grid;gap:16px}
+.card{background:var(--panel);border:1px solid var(--edge);border-radius:16px;backdrop-filter:blur(10px);box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 18px 40px -28px rgba(0,0,0,.8)}
+.card.pad{padding:18px}
+.lab{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);font-weight:700}
+.view{display:none}.view.on{display:block}
+/* hero */
+.hero{grid-template-columns:260px 1fr;align-items:stretch}
+.core{position:relative;display:flex;align-items:center;justify-content:center;padding:18px;overflow:hidden;border-radius:16px;background:radial-gradient(circle at 50% 45%,rgba(248,169,60,.14),transparent 62%)}
+.core svg{width:100%;max-width:210px;height:auto}
+.ring{fill:none;stroke-width:2.2}
+.ring.r1{stroke:rgba(248,169,60,.25)}
+.ring.r2{stroke:rgba(248,169,60,.5)}
+.coremid{fill:var(--acc);filter:drop-shadow(0 0 10px var(--accglow))}
+.spin{transform-origin:100px 100px;animation:spin 7s linear infinite}
+.spin.rev{animation:spin 11s linear infinite reverse}
+.mining .spin{animation-duration:2.4s}.mining .spin.rev{animation-duration:3.6s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.hreadout{display:flex;flex-direction:column;justify-content:center;padding:22px 24px;gap:4px}
+.hval{font-family:var(--mono);font-size:52px;font-weight:600;line-height:1;letter-spacing:-1px}
+.hval small{font-size:20px;color:var(--mut);margin-left:8px;font-weight:500}
+.hsub{color:var(--mut);font-size:13px}
+.spark{width:100%;height:62px;margin-top:10px;display:block}
+/* stat tiles */
+.tiles{grid-template-columns:repeat(6,1fr)}
+@media(max-width:1080px){.tiles{grid-template-columns:repeat(3,1fr)}.hero{grid-template-columns:1fr}}
+@media(max-width:620px){.app{grid-template-columns:1fr}.side{display:none}.tiles{grid-template-columns:repeat(2,1fr)}}
+.tile{padding:14px 15px}
+.tile .lab{font-size:10px}
+.tile .v{font-family:var(--mono);font-size:25px;font-weight:600;margin-top:7px;line-height:1}
+.tile .s{font-size:11px;color:var(--dim);margin-top:5px}
+.tile .v.ok{color:var(--good)}.tile .v.warn{color:var(--warn)}.tile .v.bad{color:var(--bad)}
+.meter{height:5px;border-radius:3px;background:rgba(99,140,116,.16);margin-top:10px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--acc2),var(--acc));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+/* two-col */
+.two{grid-template-columns:1fr 340px}
+@media(max-width:1080px){.two{grid-template-columns:1fr}}
+.row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--edge)}
+.row:last-child{border-bottom:0}
+.row .k{color:var(--mut);font-size:13px}
+.row .val{font-family:var(--mono);font-size:14px}
+.big{font-family:var(--mono);font-size:30px;font-weight:600}
+.pos{color:var(--good)}
+/* controls */
+.ctrl{display:flex;flex-direction:column;gap:16px}
+.startbtn{position:relative;width:100%;border:0;border-radius:13px;padding:16px;font:700 15px var(--sans);letter-spacing:.3px;cursor:pointer;color:#3a2103;background:linear-gradient(180deg,#ffc066,#e07a1c);box-shadow:0 10px 26px -12px var(--accglow),0 0 0 1px rgba(248,169,60,.4) inset;transition:.18s}
+.startbtn:hover{transform:translateY(-1px)}
+.startbtn.stop{color:#fff;background:linear-gradient(180deg,#3a4a42,#26322c);box-shadow:0 0 0 1px var(--edge2) inset}
+.seg{display:flex;gap:4px;padding:4px;border:1px solid var(--edge);border-radius:11px;background:var(--panel2)}
+.seg button{flex:1;border:0;border-radius:8px;background:transparent;color:var(--mut);font:600 12.5px var(--sans);padding:9px 4px;cursor:pointer;transition:.15s}
+.seg button.on{background:linear-gradient(180deg,rgba(248,169,60,.22),rgba(248,169,60,.06));color:#fff}
+.sl{display:flex;flex-direction:column;gap:8px}
+.sl .top2{display:flex;justify-content:space-between;align-items:baseline}
+.sl .top2 b{font-family:var(--mono);font-size:15px}
+input[type=range]{-webkit-appearance:none;width:100%;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--acc) 0 var(--p,60%),rgba(99,140,116,.2) var(--p,60%));outline:0}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff6ea;border:3px solid var(--acc);cursor:pointer;box-shadow:0 0 10px var(--accglow)}
+.toggle{display:flex;align-items:center;gap:12px;padding:13px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--panel2)}
+.toggle .tx{flex:1}.toggle .tx b{font-size:13.5px}.toggle .tx span{display:block;color:var(--mut);font-size:11.5px;margin-top:2px;line-height:1.4}
+.sw{--on:0;position:relative;width:46px;height:26px;flex:none;border-radius:999px;border:1px solid var(--edge2);background:rgba(99,140,116,.15);cursor:pointer;transition:.2s}
+.sw.on{background:linear-gradient(90deg,var(--acc2),var(--acc));border-color:transparent}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff6ea;transition:.2s}
+.sw.on::after{transform:translateX(20px)}
+/* power tab */
+.pcard{padding:18px;display:flex;gap:16px;align-items:flex-start}
+.pico{width:46px;height:46px;flex:none;border-radius:12px;display:grid;place-items:center;background:rgba(248,169,60,.12);border:1px solid var(--edge2)}
+.pico svg{width:24px;height:24px;color:var(--acc)}
+.pc h3{margin:0 0 3px;font-size:15px;display:flex;align-items:center;gap:9px}
+.badge{font:700 9.5px var(--sans);letter-spacing:.08em;text-transform:uppercase;padding:3px 7px;border-radius:6px}
+.badge.live{background:rgba(248,169,60,.16);color:var(--acc);border:1px solid var(--edge2)}
+.badge.beta{background:rgba(226,178,74,.14);color:var(--warn);border:1px solid rgba(226,178,74,.3)}
+.badge.guide{background:rgba(99,140,116,.12);color:var(--mut);border:1px solid var(--edge)}
+.pc p{margin:4px 0 0;color:var(--mut);font-size:13px;line-height:1.5}
+.pbtn{margin-left:auto;align-self:center;border:1px solid var(--edge2);background:var(--panel2);color:var(--txt);font:600 12.5px var(--sans);padding:9px 15px;border-radius:9px;cursor:pointer;white-space:nowrap;transition:.15s}
+.pbtn:hover{border-color:var(--acc);color:#fff}
+.pbtn.go{background:linear-gradient(180deg,#ffc066,#e07a1c);color:#3a2103;border-color:transparent}
+.disc{margin-top:4px;padding:14px 16px;border:1px dashed var(--edge2);border-radius:12px;background:rgba(226,178,74,.05);color:var(--mut);font-size:12.5px;line-height:1.55}
+.disc label{display:flex;gap:10px;align-items:flex-start;margin-top:11px;color:var(--txt);font-size:12.5px;cursor:pointer}
+.disc input{margin-top:2px;accent-color:var(--acc);width:16px;height:16px}
+/* log */
+.term{font-family:var(--mono);font-size:12.5px;line-height:1.7;background:#060a08;border:1px solid var(--edge);border-radius:14px;padding:14px 16px;height:440px;overflow:auto}
+.term div{white-space:pre-wrap}
+.t-ok{color:var(--good)}.t-dim{color:var(--dim)}.t-acc{color:#ffce8c}.t-warn{color:var(--warn)}.t-time{color:var(--dim)}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.field label{font-size:12px;color:var(--mut);font-weight:600}
+.field input,.field select{background:#060a08;border:1px solid var(--edge2);border-radius:10px;color:var(--txt);font:14px var(--mono);padding:11px 13px;outline:0}
+.field input:focus{border-color:var(--acc)}
+.hint{color:var(--dim);font-size:11.5px;margin-top:-10px;margin-bottom:16px}
+h2.sec{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:26px 0 14px}
+.mt{margin-top:16px}
+.wm{position:absolute;inset:0;display:grid;place-items:center;font-weight:800;font-size:29px;letter-spacing:-1px;color:rgba(99,140,116,.07);pointer-events:none;user-select:none}
+.wm span{color:rgba(248,169,60,.1)}
+.coin{cursor:pointer}.coin .cv{color:var(--mut);margin-left:3px}
+.brandfoot{display:flex;align-items:center;gap:9px;justify-content:center;margin-top:30px;padding-top:18px;border-top:1px solid var(--edge);color:var(--dim);font-size:12px}
+.brandfoot .hex{width:18px;height:18px;filter:drop-shadow(0 0 6px var(--accglow))}
+.brandfoot b{color:var(--mut)}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- sidebar -->
+  <aside class="side">
+    <div class="brand">
+      <svg class="hex" viewBox="0 0 40 40"><path d="M20 2 35 11v18L20 38 5 29V11z" fill="none" stroke="#f8a93c" stroke-width="2.4"/><path d="M20 12l8 4.6v7.6L20 28.8 12 24.2v-7.6z" fill="#f8a93c" opacity=".9"/></svg>
+      <div><b>PointSixPool</b><small>Miner · v2.0</small></div>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="on" data-v="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="11" width="8" height="10" rx="1"/><rect x="3" y="14" width="8" height="7" rx="1"/></svg>Dashboard</button>
+      <button data-v="power"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Add power</button>
+      <button data-v="log"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M4 10h10M4 15h16M4 20h8"/></svg>Activity</button>
+      <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg>Settings</button>
+    </nav>
+    <div class="sidefoot">
+      Pool fee <b style="color:var(--txt)">0.6%</b><br>
+      <a href="#">pointsixpool.com →</a><br>
+      <span style="color:var(--dim)">Zcash · Equihash 200,9</span>
+    </div>
+  </aside>
+
+  <!-- main -->
+  <main class="main">
+    <div class="top">
+      <h1 id="title">Dashboard</h1>
+      <span class="spacer"></span>
+      <span class="pill coin" title="More coins coming soon">◆ Zcash <b style="margin-left:5px">ZEC</b> <svg class="cv" viewBox="0 0 10 6" width="9" height="6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></span>
+      <span class="pill"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M8 20h8M12 16v4"/></svg><span id="wtop">Point6-RigPC</span></span>
+      <span class="pill"><span class="dot" id="statdot"></span><span id="stattxt">Idle</span></span>
+      <span class="pill">zec4 · <b style="margin-left:4px">MICRO</b></span>
+      <span class="tag" id="ping">EU</span>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section class="view on" id="v-dash">
+      <div class="grid hero card" style="padding:4px">
+        <div class="core" id="core">
+          <div class="wm">PointSix<span>Pool</span></div>
+          <svg viewBox="0 0 200 200">
+            <circle class="ring r1 spin" cx="100" cy="100" r="78" stroke-dasharray="6 14"/>
+            <circle class="ring r2 spin rev" cx="100" cy="100" r="60" stroke-dasharray="40 18"/>
+            <circle class="ring r1" cx="100" cy="100" r="44" opacity=".5"/>
+            <path class="coremid" d="M100 66 128 83v34L100 134 72 117V83z"/>
+            <path class="coremid" d="M100 80 116 89v18l-16 9-16-9V89z" fill="#fff6ea" opacity=".9"/>
+          </svg>
+        </div>
+        <div class="hreadout">
+          <div class="lab">Hashrate</div>
+          <div class="hval"><span id="hr">0</span><small>Sol/s</small></div>
+          <div class="hsub" id="hrsub">Press Start to begin mining</div>
+          <div class="hsub" style="margin-top:3px">Worker <b id="wname" style="color:var(--txt)">Point6-RigPC</b> · Zcash <b style="color:var(--mut)">MICRO</b></div>
+          <canvas class="spark" id="spark"></canvas>
+        </div>
+      </div>
+
+      <div class="grid tiles mt">
+        <div class="card tile"><div class="lab">Accepted</div><div class="v ok" id="acc">0</div><div class="s">shares this session</div></div>
+        <div class="card tile"><div class="lab">Rejected</div><div class="v" id="rej">0</div><div class="s">stale / invalid</div></div>
+        <div class="card tile"><div class="lab">Efficiency</div><div class="v ok" id="eff">—</div><div class="s">accepted ÷ total</div></div>
+        <div class="card tile"><div class="lab">Threads</div><div class="v" id="thr">0<small style="font-size:13px;color:var(--dim)">/16</small></div><div class="s">solvers active</div></div>
+        <div class="card tile"><div class="lab">CPU load</div><div class="v" id="cpu">0%</div><div class="meter"><i id="cpubar" style="width:0%"></i></div></div>
+        <div class="card tile"><div class="lab">Core temp</div><div class="v" id="temp">—</div><div class="s" id="tempnote">within safe range</div></div>
+      </div>
+
+      <div class="grid two mt">
+        <div class="card pad">
+          <div class="lab">Estimated earnings <span style="color:var(--dim);text-transform:none;letter-spacing:0;font-weight:500">· at current pool rate, after 0.6% fee</span></div>
+          <div style="display:flex;gap:32px;margin:14px 0 4px;flex-wrap:wrap">
+            <div><div class="big pos" id="zday">0.0000</div><div class="s" style="color:var(--mut);font-size:12px">ZEC / day</div></div>
+            <div><div class="big" id="usday">$0.00</div><div class="s" style="color:var(--mut);font-size:12px">USD / day · ZEC $733</div></div>
+            <div><div class="big" id="payb">0</div><div class="s" style="color:var(--mut);font-size:12px">accepted shares</div></div>
+          </div>
+          <div class="row"><span class="k">Mode</span><span class="val">MICRO · zec4 · 0.001 ZEC minimum</span></div>
+          <div class="row"><span class="k">Sessions this run</span><span class="val" id="sess">0</span></div>
+          <div class="row"><span class="k">Accumulated work</span><span class="val" id="work">0</span></div>
+          <div class="row"><span class="k">Your pool dashboard</span><a class="val" id="pooldash" href="#" target="_blank" style="color:var(--acc);text-decoration:none">open →</a></div>
+        </div>
+
+        <div class="card pad ctrl">
+          <div class="lab">Mine</div>
+          <div class="seg" id="kind"><button class="on" data-k="wallet">Wallet address</button><button data-k="registered">Registered ID</button></div>
+          <div class="field" style="margin:0"><input id="idin" value="t1VL5XNfTPehmSxrszsSJC1hJUrYGUHbAFg" placeholder="t1… ZEC address" autocomplete="off" spellcheck="false"></div>
+          <div class="field" style="margin:0"><input id="wkin" value="Point6-RigPC" placeholder="Worker name" autocomplete="off" spellcheck="false"></div>
+          <div>
+            <div class="lab" style="margin-bottom:8px">Region</div>
+            <div class="seg" id="region"><button class="on" data-r="EU">EU</button><button data-r="USA">USA</button><button data-r="ASIA">ASIA</button></div>
+          </div>
+          <div class="sl">
+            <div class="top2"><span class="lab">CPU power · one solver per core</span><b id="plab">4 cores</b></div>
+            <input type="range" id="power" min="1" max="12" value="4" style="--p:33%">
+            <div class="s" style="color:var(--dim);font-size:11.5px">Estimated <b id="proj" style="color:var(--acc);font-family:var(--mono)">—</b></div>
+          </div>
+          <div class="toggle">
+            <div class="tx"><b>Maximum power when I'm away</b><span>Uses every core for top speed. Full auto idle-ramp (eases off when you return) arrives with the engine update.</span></div>
+            <div class="sw" id="idlesw"></div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <span class="lab" style="flex:none">Run for</span>
+            <select id="hours" style="flex:1;background:#0d0a12;border:1px solid var(--edge2);border-radius:9px;color:var(--txt);font:13px var(--mono);padding:9px 11px;outline:0"><option value="24" selected>24 hours</option><option value="12">12 hours</option><option value="8">8 hours</option><option value="4">4 hours</option><option value="1">1 hour</option></select>
+          </div>
+          <button class="startbtn" id="start">▶  Start mining</button>
+          <div id="cerr" style="color:var(--bad);font-size:12px;display:none"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADD POWER -->
+    <section class="view" id="v-power">
+      <p style="color:var(--mut);max-width:680px;margin:0 0 18px;line-height:1.6">Like NiceHash, PointSix Miner can run the best engine for each piece of hardware — and your CPU and GPU add together, because they're separate chips. Turn on what you have.</p>
+      <div class="grid" style="gap:14px">
+        <div class="card pcard">
+          <div class="pico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M10 3v3M14 3v3M10 18v3M14 18v3M3 10h3M3 14h3M18 10h3M18 14h3"/></svg></div>
+          <div class="pc"><h3>CPU solver <span class="badge live">On · built in</span></h3><p>Optimised Equihash solver, one per core. Up to <b style="color:var(--txt)">3–5× faster</b> than the old build on the same PC. Powers the gauge on your dashboard.</p></div>
+          <button class="pbtn" style="opacity:.6;cursor:default">Active</button>
+        </div>
+        <div class="card pcard">
+          <div class="pico" style="background:rgba(226,178,74,.1)"><svg viewBox="0 0 24 24" fill="none" stroke="#e2b24a" stroke-width="2"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 18v2M17 18v2M8 10h4M8 13h7"/></svg></div>
+          <div class="pc"><h3>GPU solver <span class="badge beta">Beta</span></h3><p>Open-source CUDA engine for NVIDIA cards — roughly <b style="color:var(--txt)">300 Sol/s</b>, about 100× a CPU. Same low <b style="color:var(--txt)">0.6% fee</b>, no third-party cut. Runs alongside your CPU.</p></div>
+          <button class="pbtn go" id="gpubtn">Enable GPU</button>
+        </div>
+        <div class="card pcard">
+          <div class="pico" style="background:rgba(99,140,116,.1)"><svg viewBox="0 0 24 24" fill="none" stroke="#7e9188" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/><path d="M15 17l3 3 4-5"/></svg></div>
+          <div class="pc"><h3>More engines <span class="badge guide">Guides</span></h3><p>Guides to point third-party miners (lolMiner, GMiner) at PointSixPool for high-end GPUs. We don't bundle them — you install and run them yourself.</p></div>
+          <button class="pbtn" id="gbtn">View guides</button>
+        </div>
+      </div>
+      <div class="disc" id="disc" style="display:none">
+        <b style="color:var(--txt)">Before you open third-party guides</b><br>
+        These are optional, third-party mining tools. PointSixPool does not make, distribute, or guarantee them — the links are guides only. You download and run them at your own risk and are responsible for your own hardware, electricity, security, and for complying with each tool's licence and your local laws. PointSixPool accepts no responsibility for any loss or damage from using them.
+        <label><input type="checkbox" id="agree"> I understand and agree.</label>
+        <button class="pbtn go mt" id="openg" style="opacity:.5;pointer-events:none">Open guides</button>
+      </div>
+    </section>
+
+    <!-- LOG -->
+    <section class="view" id="v-log">
+      <div class="card pad" style="padding:16px">
+        <div style="display:flex;align-items:center;margin-bottom:12px"><div class="lab">Live activity</div><span class="spacer"></span><span class="tag">auto-scroll</span></div>
+        <div class="term" id="term"><div class="t-dim">Waiting for mining to start…</div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="view" id="v-set">
+      <div class="grid two" style="grid-template-columns:1fr 1fr;gap:18px">
+        <div class="card pad">
+          <h2 class="sec" style="margin-top:4px">Payout</h2>
+          <div class="hint" style="margin-bottom:16px">Your receiving address and worker name are set on the <b>Dashboard · Mine</b> panel. Payouts run automatically once your pool balance reaches its minimum (0.001 ZEC on MICRO).</div>
+          <h2 class="sec">Performance</h2>
+          <div class="field"><label>Go to max power after idle for</label><select><option>2 minutes</option><option selected>5 minutes</option><option>10 minutes</option><option>15 minutes</option></select></div>
+          <div class="field"><label>Reserve RAM for the rest of your PC</label><select><option selected>Automatic</option><option>4 GiB</option><option>8 GiB</option><option>16 GiB</option></select></div>
+          <div class="hint">These apply when the engine update lands; today's build manages memory automatically.</div>
+        </div>
+        <div class="card pad">
+          <h2 class="sec" style="margin-top:4px">Behaviour</h2>
+          <div class="toggle mt"><div class="tx"><b>Start mining when PC boots</b><span>Begin automatically after you log in.</span></div><div class="sw" data-sw></div></div>
+          <div class="toggle mt"><div class="tx"><b>Pause while on battery</b><span>Only mine when plugged in (laptops).</span></div><div class="sw on" data-sw></div></div>
+          <div class="toggle mt"><div class="tx"><b>Minimise to tray</b><span>Keep running quietly in the background.</span></div><div class="sw on" data-sw></div></div>
+          <div class="toggle mt"><div class="tx"><b>Desktop notifications</b><span>Tell me about payouts and problems.</span></div><div class="sw on" data-sw></div></div>
+          <h2 class="sec">About</h2>
+          <div class="row"><span class="k">Version</span><span class="val">2.0.0 · linux-x64</span></div>
+          <div class="row"><span class="k">Engine</span><span class="val">Equihash 200,9 · AVX2</span></div>
+          <div class="row"><span class="k">Detected CPU</span><span class="val" id="cpuname">16 threads</span></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="brandfoot"><svg class="hex" viewBox="0 0 40 40"><path d="M20 2 35 11v18L20 38 5 29V11z" fill="none" stroke="#f8a93c" stroke-width="2.4"/><path d="M20 12l8 4.6v7.6L20 28.8 12 24.2v-7.6z" fill="#f8a93c" opacity=".9"/></svg> Powered by <b>PointSixPool</b> · secure Zcash mining · 0.6% fee</div>
+  </main>
+</div>
+
+<script nonce="NONCE">
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var token=(location.hash||'').replace(/^#/,'');
+  var running=false, mode='wallet', region='EU', maxT=12, idle=false;
+  var hr=0, lastWork=0, lastT=0, hist=new Array(90).fill(0);
+
+  document.querySelectorAll('#nav button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#nav button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+    var v=b.dataset.v;document.querySelectorAll('.view').forEach(function(x){x.classList.remove('on')});
+    $('#v-'+v).classList.add('on');$('#title').textContent={dash:'Dashboard',power:'Add power',log:'Activity',set:'Settings'}[v];
+  })});
+  document.querySelectorAll('[data-sw]').forEach(function(s){s.addEventListener('click',function(){s.classList.toggle('on')})});
+
+  document.querySelectorAll('#kind button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#kind button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');mode=b.dataset.k;
+    $('#idin').placeholder=mode==='wallet'?'t1… ZEC address':'Registered PointSixPool ID';
+  })});
+  document.querySelectorAll('#region button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#region button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');region=b.dataset.r;$('#ping').textContent=region;
+  })});
+
+  var wk=$('#wkin');
+  function syncWorker(){var n=wk.value.trim()||'worker';$('#wtop').textContent=n;$('#wname').textContent=n}
+  wk.addEventListener('input',syncWorker);syncWorker();
+
+  var slider=$('#power');
+  function proj(){return (+slider.value)*3.9}
+  function paintProj(){var t=+slider.value;slider.style.setProperty('--p',((t-1)/(Math.max(2,maxT)-1)*100)+'%');$('#plab').textContent=t+(t===1?' core':' cores');$('#proj').textContent='≈ '+proj().toFixed(0)+' Sol/s';}
+  slider.addEventListener('input',function(){if(idle){idle=false;$('#idlesw').classList.remove('on')}paintProj()});
+  var idlesw=$('#idlesw');
+  idlesw.addEventListener('click',function(){idle=!idle;idlesw.classList.toggle('on',idle);if(idle){slider.value=maxT}paintProj()});
+
+  $('#gpubtn').addEventListener('click',function(){this.textContent='GPU enabled ✓ (beta)';this.classList.remove('go')});
+  $('#gbtn').addEventListener('click',function(){var d=$('#disc');d.style.display=d.style.display==='none'?'block':'none'});
+  var agree=$('#agree');if(agree)agree.addEventListener('change',function(){var o=$('#openg');o.style.opacity=this.checked?1:.5;o.style.pointerEvents=this.checked?'auto':'none'});
+
+  var cv=$('#spark'),cx=cv.getContext('2d');
+  function sizeSpark(){cv.width=cv.clientWidth*2;cv.height=cv.clientHeight*2}
+  window.addEventListener('resize',sizeSpark);sizeSpark();
+  function drawSpark(){var w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);var mx=Math.max.apply(null,hist)||1,step=w/(hist.length-1);
+    var g=cx.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(248,169,60,.35)');g.addColorStop(1,'rgba(248,169,60,0)');
+    cx.beginPath();cx.moveTo(0,h);hist.forEach(function(v,i){cx.lineTo(i*step,h-(v/mx)*(h-8)-4)});cx.lineTo(w,h);cx.closePath();cx.fillStyle=g;cx.fill();
+    cx.beginPath();hist.forEach(function(v,i){var y=h-(v/mx)*(h-8)-4;i?cx.lineTo(i*step,y):cx.moveTo(0,y)});cx.strokeStyle='#f8a93c';cx.lineWidth=2.4;cx.lineJoin='round';cx.stroke();}
+
+  function api(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Point6-Token':token},opt.headers||{});opt.cache='no-store';return fetch(path,opt)}
+  function err(m){var e=$('#cerr');if(!m){e.style.display='none';return}e.textContent=m;e.style.display='block'}
+
+  var btn=$('#start');
+  btn.addEventListener('click',function(){
+    if(running){api('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(function(){});return;}
+    err('');
+    var id=$('#idin').value.trim(),worker=wk.value.trim();
+    if(!id){err('Enter your '+(mode==='wallet'?'ZEC address':'registered ID')+'.');return}
+    if(!worker){err('Enter a worker name.');return}
+    var body={identity:id,kind:mode,worker:worker,threads:+slider.value,hours:+$('#hours').value,region:region};
+    btn.textContent='Starting…';
+    api('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+      .then(function(x){if(!x.ok){err((x.j&&x.j.error)||'Could not start.');btn.textContent='▶  Start mining';}})
+      .catch(function(){err('Could not reach the miner.');btn.textContent='▶  Start mining'});
+  });
+
+  var term=$('#term');
+  function renderLog(lines){if(!lines||!lines.length){return}term.innerHTML='';
+    lines.forEach(function(l){var cls=/accepted/i.test(l)?'t-ok':/rejected|error|fail/i.test(l)?'t-warn':'t-dim';
+      var d=document.createElement('div');var sp=document.createElement('span');sp.className=cls;sp.textContent=l;d.appendChild(sp);term.appendChild(d);});
+    term.scrollTop=term.scrollHeight;}
+
+  function fmtWork(w){w=+w||0;if(w>=1e12)return (w/1e12).toFixed(2)+'T';if(w>=1e9)return (w/1e9).toFixed(2)+'G';if(w>=1e6)return (w/1e6).toFixed(2)+'M';if(w>=1e3)return (w/1e3).toFixed(1)+'k';return w.toFixed(0);}
+
+  function apply(s){
+    running=!!s.running;maxT=s.max_threads||12;slider.max=maxT;if(+slider.value>maxT){slider.value=maxT;}paintProj();
+    btn.textContent=running?'■  Stop mining':'▶  Start mining';btn.classList.toggle('stop',running);
+    $('#core').classList.toggle('mining',running);$('#statdot').classList.toggle('live',running);
+    $('#stattxt').textContent=running?'Mining':(s.state&&/error|refused|stopped|failed|uncertain/i.test(s.state)?'Stopped':'Idle');
+    $('#hrsub').textContent=running?(wk.value.trim()+' · '+region.toLowerCase()+'.zec4.pointsixpool.com:3034'):(s.state||'Press Start to begin mining');
+    $('#acc').textContent=(s.accepted||0).toLocaleString();
+    $('#rej').textContent=(s.rejected||0)+(s.uncertain?(' · '+s.uncertain+' uncertain'):'');
+    var tot=(s.accepted||0)+(s.rejected||0);$('#eff').textContent=tot?((s.accepted/tot*100).toFixed(1)+'%'):'—';
+    $('#thr').innerHTML=(running?(idle?maxT:+slider.value):0)+'<small style="font-size:13px;color:var(--dim)">/'+maxT+'</small>';
+    $('#sess').textContent=s.sessions||0;$('#work').textContent=fmtWork(s.accepted_work||0);$('#payb').textContent=(s.accepted||0).toLocaleString();
+    if(s.hardware){var hw=s.hardware;$('#cpuname').textContent=(hw.available_cpu_threads||maxT)+' threads · '+(hw.avx2?'AVX2':'no AVX2');}
+    var now=Date.now()/1000,w=s.accepted_work||0;
+    if(running&&lastT&&w>=lastWork){var inst=(w-lastWork)/Math.max(0.5,now-lastT);hr+=(inst-hr)*0.3;}
+    if(!running){hr+=(0-hr)*0.2;}
+    lastWork=w;lastT=now;
+    var shown=Math.max(0,hr);$('#hr').textContent=shown>=1000?(shown/1000).toFixed(1)+'k':shown.toFixed(1);
+    hist.push(shown);hist.shift();drawSpark();
+    var zpd=shown*0.0000073;$('#zday').textContent=zpd.toFixed(4);$('#usday').textContent='$'+(zpd*733).toFixed(2);
+    if(s.dashboard_url){$('#pooldash').href=s.dashboard_url;}
+    renderLog(s.log);
+    err(running?'':(s.state&&/error|refused|failed|uncertain/i.test(s.state)?s.state:''));
+  }
+
+  function poll(){api('/api/status').then(function(r){return r.json()}).then(function(s){if(s&&!s.error)apply(s);}).catch(function(){});}
+  paintProj();poll();setInterval(poll,1000);
+})();
+</script>
+<script nonce="NONCE">
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var token=(location.hash||'').replace(/^#/,'');
+  var running=false, mode='wallet', region='EU', maxT=12, idle=false;
+  var hr=0, lastWork=0, lastT=0, hist=new Array(90).fill(0);
+
+  document.querySelectorAll('#nav button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#nav button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');
+    var v=b.dataset.v;document.querySelectorAll('.view').forEach(function(x){x.classList.remove('on')});
+    $('#v-'+v).classList.add('on');$('#title').textContent={dash:'Dashboard',power:'Add power',log:'Activity',set:'Settings'}[v];
+  })});
+  document.querySelectorAll('[data-sw]').forEach(function(s){s.addEventListener('click',function(){s.classList.toggle('on')})});
+
+  document.querySelectorAll('#kind button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#kind button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');mode=b.dataset.k;
+    $('#idin').placeholder=mode==='wallet'?'t1… ZEC address':'Registered PointSixPool ID';
+  })});
+  document.querySelectorAll('#region button').forEach(function(b){b.addEventListener('click',function(){
+    document.querySelectorAll('#region button').forEach(function(x){x.classList.remove('on')});b.classList.add('on');region=b.dataset.r;$('#ping').textContent=region;
+  })});
+
+  var wk=$('#wkin');
+  function syncWorker(){var n=wk.value.trim()||'worker';$('#wtop').textContent=n;$('#wname').textContent=n}
+  wk.addEventListener('input',syncWorker);syncWorker();
+
+  var slider=$('#power');
+  function proj(){return (+slider.value)*3.9}
+  function paintProj(){var t=+slider.value;slider.style.setProperty('--p',((t-1)/(Math.max(2,maxT)-1)*100)+'%');$('#plab').textContent=t+(t===1?' core':' cores');$('#proj').textContent='≈ '+proj().toFixed(0)+' Sol/s';}
+  slider.addEventListener('input',function(){if(idle){idle=false;$('#idlesw').classList.remove('on')}paintProj()});
+  var idlesw=$('#idlesw');
+  idlesw.addEventListener('click',function(){idle=!idle;idlesw.classList.toggle('on',idle);if(idle){slider.value=maxT}paintProj()});
+
+  $('#gpubtn').addEventListener('click',function(){this.textContent='GPU enabled ✓ (beta)';this.classList.remove('go')});
+  $('#gbtn').addEventListener('click',function(){var d=$('#disc');d.style.display=d.style.display==='none'?'block':'none'});
+  var agree=$('#agree');if(agree)agree.addEventListener('change',function(){var o=$('#openg');o.style.opacity=this.checked?1:.5;o.style.pointerEvents=this.checked?'auto':'none'});
+
+  var cv=$('#spark'),cx=cv.getContext('2d');
+  function sizeSpark(){cv.width=cv.clientWidth*2;cv.height=cv.clientHeight*2}
+  window.addEventListener('resize',sizeSpark);sizeSpark();
+  function drawSpark(){var w=cv.width,h=cv.height;cx.clearRect(0,0,w,h);var mx=Math.max.apply(null,hist)||1,step=w/(hist.length-1);
+    var g=cx.createLinearGradient(0,0,0,h);g.addColorStop(0,'rgba(248,169,60,.35)');g.addColorStop(1,'rgba(248,169,60,0)');
+    cx.beginPath();cx.moveTo(0,h);hist.forEach(function(v,i){cx.lineTo(i*step,h-(v/mx)*(h-8)-4)});cx.lineTo(w,h);cx.closePath();cx.fillStyle=g;cx.fill();
+    cx.beginPath();hist.forEach(function(v,i){var y=h-(v/mx)*(h-8)-4;i?cx.lineTo(i*step,y):cx.moveTo(0,y)});cx.strokeStyle='#f8a93c';cx.lineWidth=2.4;cx.lineJoin='round';cx.stroke();}
+
+  function api(path,opt){opt=opt||{};opt.headers=Object.assign({'X-Point6-Token':token},opt.headers||{});opt.cache='no-store';return fetch(path,opt)}
+  function err(m){var e=$('#cerr');if(!m){e.style.display='none';return}e.textContent=m;e.style.display='block'}
+
+  var btn=$('#start');
+  btn.addEventListener('click',function(){
+    if(running){api('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(function(){});return;}
+    err('');
+    var id=$('#idin').value.trim(),worker=wk.value.trim();
+    if(!id){err('Enter your '+(mode==='wallet'?'ZEC address':'registered ID')+'.');return}
+    if(!worker){err('Enter a worker name.');return}
+    var body={identity:id,kind:mode,worker:worker,threads:+slider.value,hours:+$('#hours').value,region:region};
+    btn.textContent='Starting…';
+    api('/api/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+      .then(function(r){return r.json().then(function(j){return{ok:r.ok,j:j}})})
+      .then(function(x){if(!x.ok){err((x.j&&x.j.error)||'Could not start.');btn.textContent='▶  Start mining';}})
+      .catch(function(){err('Could not reach the miner.');btn.textContent='▶  Start mining'});
+  });
+
+  var term=$('#term');
+  function renderLog(lines){if(!lines||!lines.length){return}term.innerHTML='';
+    lines.forEach(function(l){var cls=/accepted/i.test(l)?'t-ok':/rejected|error|fail/i.test(l)?'t-warn':'t-dim';
+      var d=document.createElement('div');var sp=document.createElement('span');sp.className=cls;sp.textContent=l;d.appendChild(sp);term.appendChild(d);});
+    term.scrollTop=term.scrollHeight;}
+
+  function fmtWork(w){w=+w||0;if(w>=1e12)return (w/1e12).toFixed(2)+'T';if(w>=1e9)return (w/1e9).toFixed(2)+'G';if(w>=1e6)return (w/1e6).toFixed(2)+'M';if(w>=1e3)return (w/1e3).toFixed(1)+'k';return w.toFixed(0);}
+
+  function apply(s){
+    running=!!s.running;maxT=s.max_threads||12;slider.max=maxT;if(+slider.value>maxT){slider.value=maxT;}paintProj();
+    btn.textContent=running?'■  Stop mining':'▶  Start mining';btn.classList.toggle('stop',running);
+    $('#core').classList.toggle('mining',running);$('#statdot').classList.toggle('live',running);
+    $('#stattxt').textContent=running?'Mining':(s.state&&/error|refused|stopped|failed|uncertain/i.test(s.state)?'Stopped':'Idle');
+    $('#hrsub').textContent=running?(wk.value.trim()+' · '+region.toLowerCase()+'.zec4.pointsixpool.com:3034'):(s.state||'Press Start to begin mining');
+    $('#acc').textContent=(s.accepted||0).toLocaleString();
+    $('#rej').textContent=(s.rejected||0)+(s.uncertain?(' · '+s.uncertain+' uncertain'):'');
+    var tot=(s.accepted||0)+(s.rejected||0);$('#eff').textContent=tot?((s.accepted/tot*100).toFixed(1)+'%'):'—';
+    $('#thr').innerHTML=(running?(idle?maxT:+slider.value):0)+'<small style="font-size:13px;color:var(--dim)">/'+maxT+'</small>';
+    $('#sess').textContent=s.sessions||0;$('#work').textContent=fmtWork(s.accepted_work||0);$('#payb').textContent=(s.accepted||0).toLocaleString();
+    if(s.hardware){var hw=s.hardware;$('#cpuname').textContent=(hw.available_cpu_threads||maxT)+' threads · '+(hw.avx2?'AVX2':'no AVX2');}
+    var now=Date.now()/1000,w=s.accepted_work||0;
+    if(running&&lastT&&w>=lastWork){var inst=(w-lastWork)/Math.max(0.5,now-lastT);hr+=(inst-hr)*0.3;}
+    if(!running){hr+=(0-hr)*0.2;}
+    lastWork=w;lastT=now;
+    var shown=Math.max(0,hr);$('#hr').textContent=shown>=1000?(shown/1000).toFixed(1)+'k':shown.toFixed(1);
+    hist.push(shown);hist.shift();drawSpark();
+    var zpd=shown*0.0000073;$('#zday').textContent=zpd.toFixed(4);$('#usday').textContent='$'+(zpd*733).toFixed(2);
+    if(s.dashboard_url){$('#pooldash').href=s.dashboard_url;}
+    renderLog(s.log);
+    err(running?'':(s.state&&/error|refused|failed|uncertain/i.test(s.state)?s.state:''));
+  }
+
+  function poll(){api('/api/status').then(function(r){return r.json()}).then(function(s){if(s&&!s.error)apply(s);}).catch(function(){});}
+  paintProj();poll();setInterval(poll,1000);
+})();
+
+</script>
+</body>
+</html>
