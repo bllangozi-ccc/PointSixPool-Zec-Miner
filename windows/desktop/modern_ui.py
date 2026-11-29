@@ -124,8 +124,8 @@ class MiningSignal(tk.Canvas):
 
 class MiningCore(tk.Canvas):
  """Hexagonal core with two counter-rotating dashed rings; speeds up when mining."""
- def __init__(self,parent,size=200):
-  super().__init__(parent,width=size,height=size,bg=PANEL,highlightthickness=0)
+ def __init__(self,parent,size=150):
+  super().__init__(parent,width=1,height=size,bg=PANEL,highlightthickness=0)
   self.running=False;self.a1=0.;self.a2=0.;self.last=time.monotonic();self.bind('<Configure>',lambda e:self.draw());self.after(40,self.tick)
  def set_running(self,value):self.running=bool(value)
  def tick(self):
