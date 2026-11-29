@@ -121,3 +121,32 @@ class MiningSignal(tk.Canvas):
    distance=self.phase*2;position=distance if distance<=1 else 2-distance
    x=xs[0]+(xs[-1]-xs[0])*position
    self.create_oval(x-6,y-6,x+6,y+6,fill='#2f4a1f',outline='');self.create_oval(x-3,y-3,x+3,y+3,fill=GREEN,outline='')
+
+class MiningCore(tk.Canvas):
+ """Hexagonal core with two counter-rotating dashed rings; speeds up when mining."""
+ def __init__(self,parent,size=200):
+  super().__init__(parent,width=size,height=size,bg=PANEL,highlightthickness=0)
+  self.running=False;self.a1=0.;self.a2=0.;self.last=time.monotonic();self.bind('<Configure>',lambda e:self.draw());self.after(40,self.tick)
+ def set_running(self,value):self.running=bool(value)
+ def tick(self):
+  now=time.monotonic();dt=min(.1,now-self.last);self.last=now;spd=3.0 if self.running else 1.0
+  self.a1=(self.a1+dt*spd*34)%360;self.a2=(self.a2-dt*spd*22)%360;self.draw();self.after(40,self.tick)
+ def _dashring(self,cx,cy,r,ang,segs,gapdeg,colour,width):
+  import math;step=360.0/segs
+  for i in range(segs):
+   a0=math.radians(ang+i*step);a1=math.radians(ang+i*step+(step-gapdeg));pts=[]
+   for j in range(7):aa=a0+(a1-a0)*j/6;pts.extend((cx+r*math.cos(aa),cy+r*math.sin(aa)))
+   if len(pts)>=4:self.create_line(*pts,fill=colour,width=width,capstyle='round')
+ def _hexagon(self,cx,cy,r,fill):
+  import math;pts=[]
+  for i in range(6):a=math.radians(60*i-90);pts.extend((cx+r*math.cos(a),cy+r*math.sin(a)))
+  self.create_polygon(*pts,fill=fill,outline=fill)
+ def draw(self):
+  self.delete('all');w=max(80,self.winfo_width());h=max(80,self.winfo_height());cx,cy=w/2,h/2;R=min(w,h)/2-8
+  self.create_oval(cx-R,cy-R,cx+R,cy+R,outline='',fill=PANEL)
+  self._dashring(cx,cy,R*0.92,self.a1,30,6,'#6a4a18',2)
+  self._dashring(cx,cy,R*0.70,self.a2,12,10,ORANGE,3)
+  self.create_oval(cx-R*0.50,cy-R*0.50,cx+R*0.50,cy+R*0.50,outline='#4a3a22',width=2)
+  self._hexagon(cx,cy,R*0.34,ORANGE)
+  self._hexagon(cx,cy,R*0.20,'#fff6ea')
+  if self.running:self.create_oval(cx-R*0.06,cy-R*0.06,cx+R*0.06,cy+R*0.06,outline='',fill=GREEN)
