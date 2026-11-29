@@ -14,7 +14,10 @@ import miner_report
 class MinerWindow:
  def __init__(self,root,backend):
   self.root=root;self.b=backend;self.busy=False;self.closing=False;self.running=False;self.last_report_error='';self.setting_auto=False;self.auto_mode=True
-  root.title('PointSixPool Miner');icon_root=Path(sys._MEIPASS) if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[2];self.icon=tk.PhotoImage(file=str(icon_root/'assets/pointsixpool.png'));root.iconphoto(True,self.icon);root.geometry('1000x790');root.minsize(860,700);root.configure(bg='#f3f5f4');root.protocol('WM_DELETE_WINDOW',self.close)
+  root.title('PointSixPool Miner');icon_root=Path(sys._MEIPASS) if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[2];self.icon=None
+  try:self.icon=tk.PhotoImage(file=str(icon_root/'assets/pointsixpool.png'));root.iconphoto(True,self.icon)
+  except Exception:self.icon=None
+  root.geometry('1000x790');root.minsize(860,700);root.configure(bg='#120d07');root.protocol('WM_DELETE_WINDOW',self.close)
   theme(root);header=Header(root,self.icon);header.pack(fill='x',padx=12,pady=(10,8))
   tabs=ttk.Notebook(root);tabs.pack(fill='both',expand=True,padx=20,pady=(0,10));dash=ttk.Frame(tabs,padding=14);devices=ttk.Frame(tabs,padding=24);help_page=ttk.Frame(tabs,padding=24)
   for page,name in [(dash,'Dashboard'),(devices,'Devices'),(help_page,'Help')]:tabs.add(page,text=name)
@@ -25,7 +28,6 @@ class MinerWindow:
   ttk.Label(setup,text='Add worker name').grid(row=2,column=0,sticky='w',pady=5);ttk.Label(setup,text='Choose coin').grid(row=2,column=1,sticky='w',padx=(12,0));self.worker_box=ttk.Entry(setup,textvariable=self.worker);self.worker_box.grid(row=3,column=0,sticky='ew');self.coin_box=ttk.Combobox(setup,textvariable=self.coin,values=['ZEC'],state='readonly');self.coin_box.grid(row=3,column=1,sticky='ew',padx=(12,0))
   self.region=tk.StringVar(value='EU');ttk.Label(setup,text='Region · MICRO mode').grid(row=4,column=0,sticky='w',pady=(10,0));self.region_box=ttk.Combobox(setup,textvariable=self.region,values=['EU','USA','ASIA'],state='readonly');self.region_box.grid(row=5,column=0,sticky='ew');self.region_note=tk.StringVar(value='EU · zec4.pointsixpool.com:3034 · Currently served in EU');ttk.Label(setup,textvariable=self.region_note,wraplength=235).grid(row=5,column=1,sticky='w',padx=(12,0));self.region_box.bind('<<ComboboxSelected>>',lambda event:self.select_region())
   ttk.Label(setup,textvariable=self.thread_label).grid(row=6,column=0,columnspan=2,sticky='w',pady=(16,0));self.slider=ttk.Scale(setup,from_=1,to=min(12,len(backend.available_cpus())),command=self.performance);self.slider.bind('<ButtonPress-1>',lambda e:setattr(self,'auto_mode',False));self.slider.bind('<KeyPress>',lambda e:setattr(self,'auto_mode',False));self.slider.set(1);self.slider.grid(row=7,column=0,columnspan=2,sticky='ew');self.speed_hint=None;self.slider.bind('<Enter>',self.show_speed_hint);self.slider.bind('<Leave>',self.hide_speed_hint);self.slider.bind('<FocusOut>',self.hide_speed_hint);self.auto_button=ttk.Button(setup,text='Auto · recommended',command=self.auto_performance);self.auto_button.grid(row=8,column=0,columnspan=2,sticky='e',pady=6);self.auto_button.bind('<Enter>',self.show_speed_hint);self.auto_button.bind('<Leave>',self.hide_speed_hint);self.auto_button.bind('<FocusOut>',self.hide_speed_hint);self.auto_performance();ttk.Label(setup,text='Stop mining to adjust performance.',style='Muted.TLabel').grid(row=9,column=0,columnspan=2,sticky='w',pady=6)
-  self.autostart=tk.BooleanVar(value=self._autostart_on());self.autostart_box=ttk.Checkbutton(setup,text='Start mining automatically next time this app opens',variable=self.autostart,command=self._save_autostart);self.autostart_box.grid(row=10,column=0,columnspan=2,sticky='w',pady=(2,0))
   powerrow=ttk.Frame(live);powerrow.pack(fill='x',pady=(8,12));self.power=ttk.Button(powerrow,text='▶  Start Mining',style='Primary.TButton',command=self.toggle);self.power.pack(side='left');self.status=tk.StringVar(value='Ready. Mining is off.');status_row=ttk.Frame(live);status_row.pack(fill='x');self.fan=FanIndicator(status_row);self.fan.pack(side='left');self.quick_report=ttk.Button(powerrow,text='Report error',command=self.report_error);self.quick_report.pack(side='right',padx=(6,0));self.quick_report.state(['disabled']);ttk.Button(powerrow,text='Copy diagnostics',command=self.copy_error).pack(side='right',padx=(6,0));self.status_label=ttk.Label(status_row,textvariable=self.status,wraplength=380,anchor='w',justify='left');self.status_label.pack(side='left',fill='x',expand=True);self.status_label.bind('<Configure>',lambda event:self.status_label.configure(wraplength=max(120,event.width)))
   metrics=ttk.Frame(live,padding=(0,6));metrics.pack(fill='x');self.counts={}
   for i,(key,title)in enumerate([('accepted','Accepted shares'),('rejected','Rejected shares'),('uncertain','Uncertain shares')]):
@@ -39,7 +41,7 @@ class MinerWindow:
   ttk.Button(help_page,text='Troubleshoot error codes ↗',command=lambda:webbrowser.open('https://github.com/bllangozi-ccc/PointSixPool-Zec-Miner#miner-error-codes')).pack(anchor='w',pady=4)
   self.report_button=ttk.Button(help_page,text='Send error to PointSixPool',command=self.report_error);self.report_button.pack(anchor='w',pady=4);self.report_busy=False
   ttk.Label(help_page,text='Sends the error code and counters only. No wallet or full logs.',style='Muted.TLabel').pack(anchor='w')
-  footer=ttk.Frame(root,padding=(16,8));footer.pack(fill='x',side='bottom',before=tabs);ttk.Button(footer,text='View my stats & earnings ↗',command=lambda:webbrowser.open(portal_url('wallet'if self.kind.get()=='Wallet address'else'registered',self.identity.get().strip()))).pack(side='left',padx=(0,8));ttk.Button(footer,text='pointsixpool.com ↗',command=lambda:webbrowser.open('https://pointsixpool.com')).pack(side='left');ttk.Label(footer,text='Mining starts only when you choose.',style='Muted.TLabel').pack(side='right');self.apply_download_setup();self._maybe_autostart();self.root.after(300,self.refresh)
+  footer=ttk.Frame(root,padding=(16,8));footer.pack(fill='x',side='bottom',before=tabs);ttk.Button(footer,text='View my stats & earnings ↗',command=lambda:webbrowser.open(portal_url('wallet'if self.kind.get()=='Wallet address'else'registered',self.identity.get().strip()))).pack(side='left',padx=(0,8));ttk.Button(footer,text='pointsixpool.com ↗',command=lambda:webbrowser.open('https://pointsixpool.com')).pack(side='left');ttk.Label(footer,text='Mining starts only when you choose.',style='Muted.TLabel').pack(side='right');self.apply_download_setup();self.root.after(300,self.refresh)
  def error_summary(self):
   with self.b.LOCK:state=self.b.STATE.get('state','')
   code=re.search(r'P6M-E\d{3}',state)
@@ -87,26 +89,6 @@ class MinerWindow:
    if config:
     self.kind.set('Wallet address' if config['kind']=='wallet'else'Registered pool ID');self.identity.set(config['identity']);self.worker.set(config['worker']);self.region.set(config['region']);self.select_region();self.status.set('Your downloaded settings are ready. Check them, then press Start Mining.')
   except (OSError,ValueError) as e:self.status.set(str(e)+' Enter your settings below.')
- def _autostart_path(self):
-  folder=Path(sys.executable).parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parents[2]
-  return folder/'point6miner-autostart.flag'
- def _autostart_on(self):
-  try:return self._autostart_path().is_file()
-  except OSError:return False
- def _save_autostart(self):
-  path=self._autostart_path()
-  try:
-   if self.autostart.get():path.write_text('1',encoding='utf-8')
-   elif path.exists():path.unlink()
-  except OSError:pass
- def _maybe_autostart(self):
-  if '--smoke-test' in sys.argv or self.running or self.busy:return
-  if not self.autostart.get() or not self.identity.get().strip():return
-  self.status.set('Auto-start is on · starting mining shortly… (untick to cancel)')
-  self.root.after(2500,self._autostart_fire)
- def _autostart_fire(self):
-  if self.closing or self.running or self.busy or not self.autostart.get() or not self.identity.get().strip():return
-  self.toggle()
  def select_region(self):
   region=self.region.get();host='zec4.pointsixpool.com' if region=='EU' else region.lower()+'.zec4.pointsixpool.com';self.region_note.set((region+' · ')+host+':3034 · Currently served in EU')
  def show_speed_hint(self,event=None):

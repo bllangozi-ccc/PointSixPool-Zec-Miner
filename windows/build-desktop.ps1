@@ -17,7 +17,7 @@ Get-ChildItem $payload -Recurse -File | Sort-Object FullName | ForEach-Object {
 $pins | ConvertTo-Json | Set-Content -Encoding utf8NoBOM (Join-Path $payload 'WINDOWS-PINS.json')
 & python -m pip install --disable-pip-version-check pyinstaller==6.22.3
 if ($LASTEXITCODE -ne 0) { throw 'Desktop packager installation failed' }
-& python -m PyInstaller --noconfirm --clean --onedir --windowed --noupx --name 'PointSixPool Miner' --icon (Join-Path $root 'assets/pointsixpool.ico') --add-data ((Join-Path $root 'assets') + ':assets') --distpath (Join-Path $PSScriptRoot 'desktop-dist') --workpath (Join-Path $PSScriptRoot 'desktop-work') --specpath (Join-Path $PSScriptRoot 'desktop-work') --paths $source --add-data ($payload + ':miner') (Join-Path $source 'native_desktop.py')
+& python -m PyInstaller --noconfirm --clean --onedir --windowed --noupx --version-file (Join-Path $PSScriptRoot 'version_info.txt') --name 'PointSixPool Miner' --icon (Join-Path $root 'assets/pointsixpool.ico') --add-data ((Join-Path $root 'assets') + ':assets') --distpath (Join-Path $PSScriptRoot 'desktop-dist') --workpath (Join-Path $PSScriptRoot 'desktop-work') --specpath (Join-Path $PSScriptRoot 'desktop-work') --paths $source --add-data ($payload + ':miner') (Join-Path $source 'native_desktop.py')
 if ($LASTEXITCODE -ne 0) { throw 'Desktop executable build failed' }
 $exe = Join-Path $PSScriptRoot 'desktop-dist/PointSixPool Miner/PointSixPool Miner.exe'
 $env:POINTSIX_SMOKE_RESULT = Join-Path $PSScriptRoot 'DESKTOP-SMOKE.PUBLIC.json'
